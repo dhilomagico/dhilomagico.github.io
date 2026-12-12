@@ -1,0 +1,37 @@
+# Lee la fila "Foto al compartir" de la hoja (pestaña Marca) y la pone
+# como foto de vista previa del enlace (WhatsApp, Facebook, Instagram).
+name: Foto al compartir
+
+on:
+  schedule:
+    - cron: '23 */3 * * *'   # cada 3 horas
+  workflow_dispatch:          # botón "Run workflow" para hacerlo al momento
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Actualizar la foto si cambió en la hoja
+        run: |
+          URL=$(curl -sL --max-time 60 "https://script.google.com/macros/s/AKfycbw-mpr-x3ad7kMWhFYvwVKWifHs_fS_98XjsnIpNdQFhW6bCy8A6YyfqKsY9KHnnNp8oQ/exec?og=1" | tr -d '\r\n ')
+          echo "Foto en la hoja: $URL"
+          if ! echo "$URL" | grep -Eq '^https://[A-Za-z0-9._/=:?%-]+$'; then
+            echo "No hay una foto válida en la hoja. No se cambia nada."
+            exit 0
+          fi
+          ACTUAL=$(grep -o 'property="og:image" content="[^"]*"' index.html | sed 's/.*content="//; s/"$//')
+          if [ "$URL" = "$ACTUAL" ]; then
+            echo "La foto no cambió."
+            exit 0
+          fi
+          sed -i "s|property=\"og:image\" content=\"[^\"]*\"|property=\"og:image\" content=\"$URL\"|" index.html
+          sed -i "s|property=\"og:image:alt\" content=\"[^\"]*\"|property=\"og:image:alt\" content=\"Tejidos a crochet de D'hilo Mágico\"|" index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Cambiar foto al compartir"
+          git push
